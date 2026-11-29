@@ -52,3 +52,6 @@ onbellek/nw/
 
 # Site haritasi onbellegi (includes/harita_onbellek.php)
 onbellek/harita/
+
+# Konum verisi sunucuda uretilir (.github/workflows/ip-konum.yml)
+onbellek/ip-konum/
