@@ -1044,3 +1044,74 @@ function zr_csv_gonder(string $dosya, array $basliklar, array $satirlar): never
     fclose($cikti);
     exit;
 }
+
+/* ------------------------------------------------------------------ *
+ * Rapor önbelleği (29.11.2026)
+ * ------------------------------------------------------------------ */
+
+/** Hesaplanan raporların klasörü (onbellek/ dışarıya kapalı). */
+const ZR_ONBELLEK_KLASORU = __DIR__ . '/../onbellek/rapor';
+
+/**
+ * Raporu hesaplayıp saklar; aynı rapor yeniden istendiğinde sorgular çalışmaz.
+ *
+ * Site sahibi (29.11.2026): "ziyaretci sayfasi cok yavas". Rapor sorgulari
+ * ziyaretciyi tarayici kimligi / IP ifadesiyle saydigi icin araliktaki butun
+ * satirlari tariyor; her acilista 20'den fazla boyle sorgu calisiyordu.
+ * Bugunu iceren aralikta 5 dakika, gecmis aralikta 6 saat saklanir;
+ * $taze (panelde "Yenile") her zaman yeniden hesaplar. Yazilamazsa
+ * (disk dolu vb.) yalnizca hesaplanip dondurulur.
+ *
+ * @param array<mixed> $anahtar
+ * @param callable(): array<mixed> $hesapla
+ * @return array<mixed>
+ */
+function zr_onbellek(array $anahtar, callable $hesapla, bool $taze = false): array
+{
+    $a = null;
+
+    foreach ($anahtar as $parca) {
+        if (is_array($parca) && isset($parca['bit'])) {
+            $a = $parca;
+        }
+    }
+
+    $sure = $a !== null && $a['bit'] < date('Y-m-d') ? 6 * 3600 : 300;
+    $dosya = ZR_ONBELLEK_KLASORU . '/' . sha1(serialize($anahtar) . '|' . ZIYARET_SAKLAMA_GUN) . '.ser';
+
+    if (!$taze && is_file($dosya) && time() - (int) filemtime($dosya) < $sure) {
+        $veri = @unserialize((string) file_get_contents($dosya), ['allowed_classes' => false]);
+
+        if (is_array($veri)) {
+            $GLOBALS['zr_onbellek_zamani'] = (int) filemtime($dosya);
+
+            return $veri;
+        }
+    }
+
+    $veri = $hesapla();
+    $GLOBALS['zr_onbellek_zamani'] = time();
+
+    if (!is_dir(ZR_ONBELLEK_KLASORU)) {
+        @mkdir(ZR_ONBELLEK_KLASORU, 0755, true);
+    }
+
+    $gecici = $dosya . '.' . getmypid() . '.tmp';
+
+    if (@file_put_contents($gecici, serialize($veri)) !== false) {
+        @rename($gecici, $dosya);
+    } else {
+        @unlink($gecici);
+    }
+
+    // Ara sira eski dosyalari temizle
+    if (random_int(1, 20) === 1) {
+        foreach (glob(ZR_ONBELLEK_KLASORU . '/*.ser') ?: [] as $eski) {
+            if (time() - (int) @filemtime($eski) > 86400) {
+                @unlink($eski);
+            }
+        }
+    }
+
+    return $veri;
+}

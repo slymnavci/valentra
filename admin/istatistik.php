@@ -115,44 +115,54 @@ if ($csv !== '') {
 
 /* --- Veri ------------------------------------------------------------ */
 
+// Hiz (29.11.2026, site sahibi: "ziyaretci sayfasi cok yavas"): hesaplanan rapor zr_onbellek'te
+// saklanir (bugunu iceren aralikta 5 dk, gecmis aralikta 6 saat). "Su an sitede" kutulari canli kalir.
+$taze = ($_GET['taze'] ?? '') === '1';
+
 if ($sekme === 'genel') {
-$olcu      = zr_olculer($a['bas'], $a['bit'], $ham);
-$onceki    = zr_olculer($a['onceki_bas'], $a['onceki_bit'], $ham);
-$simdi     = zr_simdi();
-$simdiHab  = zr_simdi_okunanlar(5);
-$seri      = zr_seri($a, $ham);
-$haberler  = zr_haberler($a, $ham, $sira, $hepsi ? 300 : 30);
-$kategori  = zr_kategoriler($a, $ham);
-$kanallar  = zr_kanallar($a, $ham);
-$siteler   = zr_yonlendirenler($a, $ham, 15);
-$girisler  = zr_giris_sayfalari($a, $ham, 15);
-$cihazlar  = zr_cihazlar($a, $ham);
-$isi       = zr_saat_gun($a, $ham);
-$aramalar  = zr_aramalar($a, $ham, 20);
-$kampanya  = zr_kampanyalar($a, $ham, 10);
-$sayfalar  = zr_sayfalar($a, $ham, 20);
-$dogruluk  = zr_dogruluk();
+    extract(zr_onbellek(['genel', $a, $ham, $sira, $hepsi], static function () use ($a, $ham, $sira, $hepsi): array {
+        $haberler = zr_haberler($a, $ham, $sira, $hepsi ? 300 : 30);
+        $gsTrend  = zr_trend_araligi($a);
 
-// Gosterge paneli (29.10.2026)
-$gsTrend    = zr_trend_araligi($a);
-$gsSeri     = zr_gosterge_serisi($gsTrend, $ham);
-$gsOzet     = zr_gosterge_ozet($a['bas'], $a['bit'], $ham);
-$gsOnceki   = zr_gosterge_ozet($a['onceki_bas'], $a['onceki_bit'], $ham);
-$gsPaylar   = zr_kaynak_paylari($a, $ham);
-$gsHaberler = array_slice($sira === 'okuyucu' ? $haberler : zr_haberler($a, $ham, 'okuyucu', 10), 0, 10);
-$saymaAcik = ($_COOKIE[ZIYARET_SAYMA_CEREZI] ?? '') === '1';
+        return [
+            'olcu'       => zr_olculer($a['bas'], $a['bit'], $ham),
+            'onceki'     => zr_olculer($a['onceki_bas'], $a['onceki_bit'], $ham),
+            'seri'       => zr_seri($a, $ham),
+            'haberler'   => $haberler,
+            'kategori'   => zr_kategoriler($a, $ham),
+            'kanallar'   => zr_kanallar($a, $ham),
+            'siteler'    => zr_yonlendirenler($a, $ham, 15),
+            'girisler'   => zr_giris_sayfalari($a, $ham, 15),
+            'cihazlar'   => zr_cihazlar($a, $ham),
+            'isi'        => zr_saat_gun($a, $ham),
+            'aramalar'   => zr_aramalar($a, $ham, 20),
+            'kampanya'   => zr_kampanyalar($a, $ham, 10),
+            'sayfalar'   => zr_sayfalar($a, $ham, 20),
+            'dogruluk'   => zr_dogruluk(),
+            // Gosterge paneli (29.10.2026)
+            'gsTrend'    => $gsTrend,
+            'gsSeri'     => zr_gosterge_serisi($gsTrend, $ham),
+            'gsOzet'     => zr_gosterge_ozet($a['bas'], $a['bit'], $ham),
+            'gsOnceki'   => zr_gosterge_ozet($a['onceki_bas'], $a['onceki_bit'], $ham),
+            'gsPaylar'   => zr_kaynak_paylari($a, $ham),
+            'gsHaberler' => array_slice($sira === 'okuyucu' ? $haberler : zr_haberler($a, $ham, 'okuyucu', 10), 0, 10),
+            'kisiler'    => zr_ziyaretciler($a, $ham, 100),
+            // Bot olma ihtimali olan adresler ayri tabloda (14.11.2026; bkz. zr_bot_suphelileri).
+            'botlar'     => zr_bot_suphelileri($a, 100),
+        ];
+    }, $taze), EXTR_SKIP);
 
-$kisi     = trim((string) ($_GET['kisi'] ?? ''));
-$gezinti  = $kisi !== '' ? zr_gezinti($kisi) : [];
-$kisiler  = zr_ziyaretciler($a, $ham, 100);
-// Bot olma ihtimali olan adresler ayri tabloda (14.11.2026; bkz. zr_bot_suphelileri).
-$botlar   = zr_bot_suphelileri($a, 100);
+    $simdi     = zr_simdi();
+    $simdiHab  = zr_simdi_okunanlar(5);
+    $saymaAcik = ($_COOKIE[ZIYARET_SAYMA_CEREZI] ?? '') === '1';
+    $kisi      = trim((string) ($_GET['kisi'] ?? ''));
+    $gezinti   = $kisi !== '' ? zr_gezinti($kisi) : [];
 } else {
-    $sekmeVeri = match ($sekme) {
+    $sekmeVeri = zr_onbellek([$sekme, $a, $ham], static fn (): array => match ($sekme) {
         'ziyaretciler' => zo_oturumlar($a, $ham, 150),
         'konumlar'     => zo_konumlar($a, $ham),
         'saatler'      => zo_saatler($a, $ham),
-    };
+    }, $taze);
 }
 
 $bildirimler = [
@@ -224,6 +234,9 @@ require __DIR__ . '/ust.php';
             <a href="<?= e($adres(['ham' => '0'])) ?>" class="rozet rozet-reddedildi">Ham sayım gösteriliyor (doğrulanmayanlar dahil) — doğrulanmış sayıma geç</a>
         <?php else: ?>
             <a href="<?= e($adres(['ham' => null])) ?>" class="ipucu">Doğrulanmış sayım gösteriliyor — ham sayıma dön</a>
+        <?php endif; ?>
+        <?php if (!empty($GLOBALS['zr_onbellek_zamani'])): $dk = intdiv(time() - (int) $GLOBALS['zr_onbellek_zamani'], 60); ?>
+            <span class="ipucu">Hesaplanma: <?= $dk < 1 ? 'az önce' : $dk . ' dk önce' ?> · <a href="<?= e($adres(['taze' => '1'])) ?>">Yenile</a></span>
         <?php endif; ?>
     </div>
 </div>

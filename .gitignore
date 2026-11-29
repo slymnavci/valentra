@@ -55,3 +55,5 @@ onbellek/harita/
 
 # Konum verisi sunucuda uretilir (.github/workflows/ip-konum.yml)
 onbellek/ip-konum/
+# Ziyaretci raporu onbellegi (bkz. zr_onbellek)
+onbellek/rapor/
