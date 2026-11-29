@@ -1,0 +1,55 @@
+name: IP konum verisi
+
+# Ziyaretci panelindeki ulke / il bilgisi icin (bkz. includes/ip_konum.php).
+# DB-IP "IP to City Lite" (CC BY 4.0) her ay indirilir, kucuk konum
+# dosyalarina donusturulur (.github/ip-konum/olustur.py) ve sunucuda
+# onbellek/ip-konum/ altina yuklenir (bu klasor disariya kapali).
+# Ziyaretci adresleri hicbir yere gonderilmez: arama sunucuda yapilir.
+on:
+  schedule:
+    - cron: '41 3 3 * *'   # her ayin 3'u, 06:41 (Turkiye)
+  workflow_dispatch:
+
+concurrency:
+  group: valentra-ip-konum
+  cancel-in-progress: false
+
+jobs:
+  guncelle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: lftp kur
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+
+      - name: DB-IP City Lite indir ve donustur
+        run: |
+          set -euo pipefail
+          for ay in "$(date -u +%Y-%m)" "$(date -u -d '-1 month' +%Y-%m)"; do
+            if curl -fsSL --retry 3 -o dbip.csv.gz "https://download.db-ip.com/free/dbip-city-lite-$ay.csv.gz"; then
+              echo "Indirilen: dbip-city-lite-$ay ($(du -h dbip.csv.gz | cut -f1))"; break
+            fi
+          done
+          [ -s dbip.csv.gz ] || { echo "DB-IP verisi indirilemedi"; exit 1; }
+          python3 .github/ip-konum/olustur.py dbip.csv.gz ip-konum
+          ls -la ip-konum
+
+      - name: Sunucuya yukle
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FTP_DIRECTORY: ${{ secrets.FTP_DIRECTORY }}
+        run: |
+          set -euo pipefail
+          # Dosyalar gecici adla yuklenip yerine konur: panel yarim dosya okumaz
+          timeout 900 lftp -u "$FTP_USERNAME","$FTP_PASSWORD" "ftp://$FTP_SERVER" -e "
+            set ftp:ssl-allow no; set ftp:passive-mode yes; set net:timeout 30; set net:max-retries 3;
+            set xfer:use-temp-file yes; set cmd:fail-exit yes;
+            mkdir -p -f \"$FTP_DIRECTORY/onbellek/ip-konum\";
+            cd \"$FTP_DIRECTORY/onbellek/ip-konum\";
+            put ip-konum/yerler.json; put ip-konum/ip4.bin; put ip-konum/ip6.bin;
+            bye"
+          echo "Konum verisi yuklendi."

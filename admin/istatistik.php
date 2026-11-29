@@ -24,6 +24,7 @@ require_once __DIR__ . '/../includes/bootstrap.php';
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/ziyaret_rapor.php';
 require_once __DIR__ . '/../includes/ziyaret_bulut.php';
+require_once __DIR__ . '/../includes/ziyaret_oturum.php';
 
 // Bir kez: onceki bulut sunucu ziyaretleri raporlardan cikiyor (09.11.2026).
 ziyaret_bulut_eskileri_isaretle();
@@ -57,6 +58,11 @@ $sira  = (string) ($_GET['sira'] ?? 'okuyucu');
 $sira  = isset(zr_haber_siralari()[$sira]) ? $sira : 'okuyucu';
 $hepsi = ($_GET['hepsi'] ?? '') === '1';
 
+// Sekmeler (29.11.2026, site sahibi: "ziyaretciler sayfasinda sekmeler koy, raporlar vs")
+$sekmeler = ['genel' => 'Genel bakış', 'ziyaretciler' => 'Ziyaretçiler', 'konumlar' => 'Konumlar', 'saatler' => 'Saatler'];
+$sekme = (string) ($_GET['sekme'] ?? 'genel');
+$sekme = isset($sekmeler[$sekme]) ? $sekme : 'genel';
+
 /** Bu sayfanın sorgu parametreleri; bağlantılar seçimi korusun. */
 $temel = ['aralik' => $a['anahtar']];
 
@@ -67,6 +73,10 @@ if ($a['anahtar'] === 'ozel') {
 
 if (!$ham) {
     $temel['ham'] = '0';
+}
+
+if ($sekme !== 'genel') {
+    $temel['sekme'] = $sekme;
 }
 
 $adres = static function (array $degisen = []) use ($temel, $sira): string {
@@ -105,6 +115,7 @@ if ($csv !== '') {
 
 /* --- Veri ------------------------------------------------------------ */
 
+if ($sekme === 'genel') {
 $olcu      = zr_olculer($a['bas'], $a['bit'], $ham);
 $onceki    = zr_olculer($a['onceki_bas'], $a['onceki_bit'], $ham);
 $simdi     = zr_simdi();
@@ -136,6 +147,13 @@ $gezinti  = $kisi !== '' ? zr_gezinti($kisi) : [];
 $kisiler  = zr_ziyaretciler($a, $ham, 100);
 // Bot olma ihtimali olan adresler ayri tabloda (14.11.2026; bkz. zr_bot_suphelileri).
 $botlar   = zr_bot_suphelileri($a, 100);
+} else {
+    $sekmeVeri = match ($sekme) {
+        'ziyaretciler' => zo_oturumlar($a, $ham, 150),
+        'konumlar'     => zo_konumlar($a, $ham),
+        'saatler'      => zo_saatler($a, $ham),
+    };
+}
 
 $bildirimler = [
     'one_cikti'    => 'Haber öne çıkarıldı: ana sayfada ve listelerde önce gelir.',
@@ -185,13 +203,14 @@ require __DIR__ . '/ust.php';
 <div class="kutu rapor-secim">
     <nav class="sekmeler" style="margin:0;">
         <?php foreach (zr_hazir_araliklar() as $anahtar => $ad): ?>
-            <a href="<?= e('istatistik.php?' . http_build_query(['aralik' => $anahtar] + ($ham ? [] : ['ham' => '0']))) ?>"
+            <a href="<?= e('istatistik.php?' . http_build_query(['aralik' => $anahtar] + ($ham ? [] : ['ham' => '0']) + ($sekme !== 'genel' ? ['sekme' => $sekme] : []))) ?>"
                class="<?= $a['anahtar'] === $anahtar ? 'aktif' : '' ?>"><?= e($ad) ?></a>
         <?php endforeach; ?>
     </nav>
     <form method="get" action="istatistik.php" class="rapor-ozel">
         <input type="hidden" name="aralik" value="ozel">
         <?php if (!$ham): ?><input type="hidden" name="ham" value="0"><?php endif; ?>
+        <?php if ($sekme !== 'genel'): ?><input type="hidden" name="sekme" value="<?= e($sekme) ?>"><?php endif; ?>
         <input type="date" name="bas" value="<?= e($a['bas']) ?>" max="<?= e(date('Y-m-d')) ?>" aria-label="Başlangıç">
         <span>–</span>
         <input type="date" name="bit" value="<?= e($a['bit']) ?>" max="<?= e(date('Y-m-d')) ?>" aria-label="Bitiş">
@@ -208,6 +227,20 @@ require __DIR__ . '/ust.php';
         <?php endif; ?>
     </div>
 </div>
+
+<!-- Sekmeler (29.11.2026) -->
+<nav class="sekmeler rapor-sekmeleri" aria-label="Rapor sekmeleri">
+    <?php foreach ($sekmeler as $anahtar => $ad): ?>
+        <a href="<?= e($adres(['sekme' => $anahtar === 'genel' ? null : $anahtar])) ?>" class="<?= $sekme === $anahtar ? 'aktif' : '' ?>"><?= e($ad) ?></a>
+    <?php endforeach; ?>
+</nav>
+
+<?php if ($sekme !== 'genel') {
+    require __DIR__ . '/ziyaret_sekmeleri.php';
+    require __DIR__ . '/alt.php';
+
+    return;
+} ?>
 
 <!-- Gosterge paneli (29.10.2026): ozet kutulari ve grafikler; ayrintilar asagida -->
 <?php
