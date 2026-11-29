@@ -1,0 +1,55 @@
+name: Disk acil bosalt
+
+# Disk kotasi doldugunda (yukleme "Disk quota exceeded" ile duruyorsa) elle
+# calistirilir: gorseller/haber altindaki EN ESKI onbellek gorsellerinden
+# istenen sayida dosyayi FTP ile siler. Bu klasor kaynaklardan indirilen
+# haber gorsellerinin onbellegidir; silinen gorsel istendiginde gorsel.php
+# onu yeniden indirir. Yalnizca 40 haneli sha1 adli dosyalara dokunulur.
+on:
+  workflow_dispatch:
+    inputs:
+      adet:
+        description: "Silinecek en eski gorsel sayisi"
+        required: true
+        default: "3000"
+
+concurrency:
+  group: valentra-disk-bosalt
+  cancel-in-progress: false
+
+jobs:
+  bosalt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: lftp kur
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+
+      - name: En eski gorselleri sil
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FTP_DIRECTORY: ${{ secrets.FTP_DIRECTORY }}
+          ADET: ${{ github.event.inputs.adet }}
+        run: |
+          set -euo pipefail
+          case "$ADET" in ''|*[!0-9]*) echo "adet sayi olmali"; exit 1 ;; esac
+          KLASOR="$FTP_DIRECTORY/gorseller/haber"
+          ayar='set ftp:ssl-allow no; set ftp:passive-mode yes; set net:timeout 30; set net:max-retries 3'
+          # Tarih (epoch saniye), boyut ve ad ile liste
+          timeout 600 lftp -u "$FTP_USERNAME","$FTP_PASSWORD" "ftp://$FTP_SERVER" \
+            -e "$ayar; cd \"$KLASOR\"; cls -1 --date --size --time-style=%s; bye" > liste.txt
+          echo "Listelenen: $(wc -l < liste.txt) satir"; head -3 liste.txt
+          # Bicim denetimi: "<boyut> <epoch> <ad>" bekleniyor; uymuyorsa hicbir sey silinmez
+          awk 'NF>=3 && $1 ~ /^[0-9]+$/ && $2 ~ /^[0-9]{9,11}$/ && $3 ~ /^[0-9a-f]{40}[-.]/ {print $2, $1, $3}' liste.txt | sort -n > uygun.txt
+          echo "Silinebilir sha1 adli dosya: $(wc -l < uygun.txt)"
+          [ -s uygun.txt ] || { echo "Liste bicimi beklenmedik; silme yapilmadi"; exit 1; }
+          head -n "$ADET" uygun.txt > sil.txt
+          echo "Silinecek: $(wc -l < sil.txt) dosya, $(awk '{s+=$2} END {printf "%.1f MB", s/1048576}' sil.txt)"
+          echo "En eski: $(date -u -d @"$(head -1 sil.txt | cut -d' ' -f1)")  En yeni silinen: $(date -u -d @"$(tail -1 sil.txt | cut -d' ' -f1)")"
+          { echo "$ayar; set cmd:fail-exit no"; echo "cd \"$KLASOR\""
+            cut -d' ' -f3 sil.txt | xargs -n 200 echo rm -f
+            echo bye; } > sil.lftp
+          timeout 1200 lftp -u "$FTP_USERNAME","$FTP_PASSWORD" "ftp://$FTP_SERVER" -f sil.lftp
+          echo "Silme tamamlandi."
