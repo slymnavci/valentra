@@ -246,9 +246,48 @@ function disk_bakim(int $tavan = DISK_SILME_TAVANI, int $saniye = 0): array
 
     $gorsel = disk_gorselleri_temizle(DISK_GORSEL_SAKLAMA_GUN, DISK_GORSEL_EN_GENC_GUN, $tavan, $saniye);
     $gunluk = disk_gunlukleri_kirp();
-    $sonuc  = ['zaman' => date('Y-m-d H:i:s'), 'gorsel' => $gorsel, 'gunluk' => $gunluk];
+    $ziyaret = disk_ziyaretleri_temizle($saniye > 0 ? min(20, $saniye) : 8);
+    $sonuc  = ['zaman' => date('Y-m-d H:i:s'), 'gorsel' => $gorsel, 'gunluk' => $gunluk, 'ziyaret' => $ziyaret];
 
     ayar_yaz('disk_bakim_sonuc', (string) json_encode($sonuc));
+
+    return $sonuc;
+}
+
+/**
+ * Saklama suresini (ZIYARET_SAKLAMA_GUN) gecen ziyaret kayitlarini parca parca siler.
+ *
+ * Saklama 180 gunden 14 gune indiginde (29.11.2026) tabloda yuz binlerce eski
+ * satir kaldi; ziyaret_eskileri_temizle istek basina yuzde bir ihtimalle 5000
+ * satir sildigi icin bunlari cok uzun surede eritirdi. Bakim her calistiginda
+ * en fazla $saniye saniye boyunca 20.000'lik parcalarla siler.
+ *
+ * @return array{silinen:int, bitti:bool}
+ */
+function disk_ziyaretleri_temizle(int $saniye = 8): array
+{
+    require_once __DIR__ . '/ziyaret.php';
+
+    $sonuc = ['silinen' => 0, 'bitti' => false];
+    $bitis = microtime(true) + max(1, $saniye);
+
+    try {
+        while (microtime(true) < $bitis) {
+            $n = db()->exec(
+                'DELETE FROM ziyaretler
+                  WHERE zaman < (NOW() - INTERVAL ' . (int) ZIYARET_SAKLAMA_GUN . ' DAY)
+                  LIMIT 20000'
+            );
+            $sonuc['silinen'] += (int) $n;
+
+            if ((int) $n < 20000) {
+                $sonuc['bitti'] = true;
+                break;
+            }
+        }
+    } catch (Throwable $e) {
+        error_log('[valentra] ziyaret temizligi: ' . $e->getMessage());
+    }
 
     return $sonuc;
 }

@@ -42,7 +42,7 @@ declare(strict_types=1);
  *
  * Ham adres ve tarayici kimligi kisisel veridir; saklanmasi KVKK
  * kapsaminda bir islemedir ve sitenin aydinlatma metninde yer almasi
- * gerekir. Veri hicbir ucuncu tarafa gonderilmiyor ve 180 gun sonra
+ * gerekir. Veri hicbir ucuncu tarafa gonderilmiyor ve 14 gun sonra
  * siliniyor.
  */
 
@@ -52,7 +52,9 @@ require_once __DIR__ . '/ayarlar.php';
 const ZIYARET_ONLINE_DAKIKA = 5;
 
 /** Kayitlarin saklanma suresi. */
-const ZIYARET_SAKLAMA_GUN = 180;
+// 180 gunden 14 gune indi (29.11.2026, site sahibi: "eski verileri silelim, son iki haftalik bilgi kalsin").
+// Birikmis eski kayitlar disk bakiminda topluca silinir (bkz. disk_ziyaretleri_temizle).
+const ZIYARET_SAKLAMA_GUN = 14;
 
 /** Bu cerez varsa o tarayicidan yapilan ziyaretler sayilmiyor (panelden). */
 const ZIYARET_SAYMA_CEREZI = 'valentra_sayma';
