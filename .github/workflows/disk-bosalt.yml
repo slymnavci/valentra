@@ -46,10 +46,10 @@ jobs:
           echo "Silinebilir sha1 adli dosya: $(wc -l < uygun.txt)"
           [ -s uygun.txt ] || { echo "Liste bicimi beklenmedik; silme yapilmadi"; exit 1; }
           head -n "$ADET" uygun.txt > sil.txt
-          echo "Silinecek: $(wc -l < sil.txt) dosya, $(awk '{s+=$2} END {printf "%.1f MB", s/1048576}' sil.txt)"
+          echo "Silinecek: $(wc -l < sil.txt) dosya, yaklasik $(awk '{s+=$2} END {printf "%.0f MB", s/1024}' sil.txt) (cls boyutu KB)"
           echo "En eski: $(date -u -d @"$(head -1 sil.txt | cut -d' ' -f1)")  En yeni silinen: $(date -u -d @"$(tail -1 sil.txt | cut -d' ' -f1)")"
           { echo "$ayar; set cmd:fail-exit no"; echo "cd \"$KLASOR\""
             cut -d' ' -f3 sil.txt | xargs -n 200 echo rm -f
             echo bye; } > sil.lftp
-          timeout 1200 lftp -u "$FTP_USERNAME","$FTP_PASSWORD" "ftp://$FTP_SERVER" -f sil.lftp
+          timeout 1200 lftp -u "$FTP_USERNAME","$FTP_PASSWORD" "ftp://$FTP_SERVER" -e "source sil.lftp"
           echo "Silme tamamlandi."
