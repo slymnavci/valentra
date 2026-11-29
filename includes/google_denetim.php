@@ -871,6 +871,7 @@ function google_denetimi(int $sureButcesi = 80): array
             ? $bakim['zaman'] . ': ' . (int) $bakim['gorsel']['silinen'] . ' görsel silindi (' . disk_boyut_yaz((int) $bakim['gorsel']['bayt']) . ')'
                 . (!empty($bakim['gorsel']['tavan']) ? ', devamı sonraki bakımda' : '')
                 . ', ' . (int) $bakim['gunluk']['kirpilan'] . ' günlük kırpıldı (' . disk_boyut_yaz((int) $bakim['gunluk']['bayt']) . ')'
+                . (isset($bakim['ziyaret']) ? ', ' . number_format((int) $bakim['ziyaret']['silinen'], 0, ',', '.') . ' eski ziyaret kaydı silindi' . (empty($bakim['ziyaret']['bitti']) ? ' (devamı sonraki bakımda)' : '') : '')
             : 'henüz çalışmadı (ana sayfa açıldıktan sonra altı saatte bir çalışır)');
     } catch (Throwable $e) {
         $ekle('Disk kullanımı', 'Ölçüm', 'uyari', $e->getMessage());

@@ -35,10 +35,8 @@ function zr_hazir_araliklar(): array
         'bugun'   => 'Bugün',
         'dun'     => 'Dün',
         '7g'      => 'Son 7 gün',
-        '30g'     => 'Son 30 gün',
-        'buay'    => 'Bu ay',
-        'gecenay' => 'Geçen ay',
-        '90g'     => 'Son 90 gün',
+        // Kayitlar 14 gun tutuluyor (29.11.2026): 30/90 gun ve ay araliklari kaldirildi.
+        '14g'     => 'Son 14 gün',
     ];
 }
 
@@ -70,7 +68,7 @@ function zr_aralik(array $girdi): array
                 [$bas, $bit] = [$bit, $bas];
             }
 
-            // Kayitlar 180 gun saklaniyor; daha eskisi bos gelir.
+            // Kayitlar ZIYARET_SAKLAMA_GUN gun saklaniyor; daha eskisi bos gelir.
             $enEski = $bugun->modify('-' . ZIYARET_SAKLAMA_GUN . ' days');
             $bas    = max($bas, $enEski);
             $bit    = min($bit, $bugun);
@@ -86,10 +84,7 @@ function zr_aralik(array $girdi): array
         [$bas, $bit] = match ($anahtar) {
             'bugun'   => [$bugun, $bugun],
             'dun'     => [$bugun->modify('-1 day'), $bugun->modify('-1 day')],
-            '30g'     => [$bugun->modify('-29 days'), $bugun],
-            '90g'     => [$bugun->modify('-89 days'), $bugun],
-            'buay'    => [$bugun->modify('first day of this month'), $bugun],
-            'gecenay' => [$bugun->modify('first day of last month'), $bugun->modify('last day of last month')],
+            '14g'     => [$bugun->modify('-13 days'), $bugun],
             default   => [$bugun->modify('-6 days'), $bugun],
         };
         $ad = zr_hazir_araliklar()[$anahtar];
