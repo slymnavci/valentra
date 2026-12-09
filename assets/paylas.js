@@ -15,7 +15,7 @@
     }
 
     function olay(yontem) {
-        if (window.gtag) { try { gtag('event', 'share', { method: yontem, content_type: 'haber' }); } catch (e) {} }
+        if (window.vzOlay) { vzOlay('share', { method: yontem, content_type: 'haber' }); }
     }
 
     function kopyala(metin) {

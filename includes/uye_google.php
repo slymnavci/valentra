@@ -277,5 +277,9 @@ function google_giris_uye(array $kimlik): array
             'g'  => $kimlik['sub'],
         ]);
 
-    return ['id' => (int) db()->lastInsertId(), 'yeni' => true];
+    $id = (int) db()->lastInsertId();
+    require_once __DIR__ . '/olcum_reklam.php';
+    olcum_olay_birak('google');
+
+    return ['id' => $id, 'yeni' => true];
 }

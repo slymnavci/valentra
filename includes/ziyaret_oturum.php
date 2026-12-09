@@ -282,3 +282,113 @@ function zo_sure(int $saniye): string
 
     return zr_sure((float) $saniye);
 }
+
+/* ------------------------------------------------------------------ *
+ * Gunluk ziyaretciler (panel: istatistik.php > Gunluk ziyaretciler)
+ * ------------------------------------------------------------------ */
+
+const ZO_GUNLUK_SATIR_TAVANI = 60000;
+const ZO_GUNLUK_YOL_TAVANI = 100;
+
+/**
+ * Seçilen günün ziyaretçileri: her satır bir cihaz/tarayıcı, en son görülen önce.
+ *
+ * Dersyuvasi'ndaki "Yonetim > Ziyaretciler" gorunumunun Valentra karsiligi
+ * (09.12.2026, site sahibi: "dersyuvasinda kurdugun ziyaretci sayisi
+ * platformunun aynisini valentra icin de kur"). Oturumlar sekmesinden farki:
+ * bir gunun butun ziyaretcileri tek tabloda; il, ulke, kanal ve adrese gore
+ * suzulebiliyor, her ziyaretcinin gezdigi sayfalar sirasiyla gorunuyor.
+ *
+ * @return array{kisiler:list<array<string,mixed>>, kesik:bool}
+ */
+function zo_gunluk(string $gun, bool $ham): array
+{
+    $id = zr_kimlik();
+    $yeni = ziyaret_yeni_sema();
+
+    $satirlar = zr_sorgu(
+        'SELECT ' . $id . ' AS kimlik, z.zaman, z.ip, z.yol, z.baslik, z.yonlendiren, '
+        . zr_kanal_ifadesi('z') . ' AS kanal'
+        . ($yeni ? ', z.sure, z.cihaz, z.tarayici, z.isletim' : ", 0 AS sure, '' AS cihaz, '' AS tarayici, '' AS isletim") . '
+           FROM ziyaretler z
+          WHERE ' . zr_kosul($gun, $gun, $ham) . '
+          ORDER BY z.id
+          LIMIT ' . (ZO_GUNLUK_SATIR_TAVANI + 1)
+    );
+
+    $kesik = count($satirlar) > ZO_GUNLUK_SATIR_TAVANI;
+
+    if ($kesik) {
+        array_pop($satirlar);
+    }
+
+    $kisiler = [];
+
+    foreach ($satirlar as $s) {
+        $k = (string) $s['kimlik'];
+        $saat = substr((string) $s['zaman'], 11, 8);
+        $sayfa = (string) ($s['baslik'] !== '' ? $s['baslik'] : $s['yol']);
+
+        if (!isset($kisiler[$k])) {
+            $kisiler[$k] = [
+                'kimlik' => $k, 'ip' => (string) $s['ip'], 'ilk' => $saat, 'son' => $saat, 'son_sure' => 0,
+                'cihaz' => (string) $s['cihaz'], 'tarayici' => (string) $s['tarayici'], 'isletim' => (string) $s['isletim'],
+                'kanal' => '', 'yonlendiren' => '', 'giris' => $sayfa, 'cikis' => $sayfa, 'sayfa' => 0, 'yollar' => [],
+            ];
+        }
+
+        $o = &$kisiler[$k];
+        $o['sayfa']++;
+        $o['son'] = $saat;
+        $o['son_sure'] = (int) $s['sure'];
+        $o['cikis'] = $sayfa;
+
+        if ($o['ip'] === '' && $s['ip'] !== '') {
+            $o['ip'] = (string) $s['ip'];
+        }
+
+        // Geldigi yer: gunun ilk dis girisi (site ici gecis degil).
+        if ($o['kanal'] === '' && (string) $s['kanal'] !== 'ic') {
+            $o['kanal'] = (string) $s['kanal'];
+            $o['yonlendiren'] = (string) $s['yonlendiren'];
+        }
+
+        if (count($o['yollar']) < ZO_GUNLUK_YOL_TAVANI) {
+            $o['yollar'][] = [$saat, (string) $s['yol'], (string) $s['baslik']];
+        }
+
+        unset($o);
+    }
+
+    $araSunucu = zo_ara_sunucular(['bas' => $gun, 'bit' => $gun], $ham);
+
+    foreach ($kisiler as &$o) {
+        if ($o['kanal'] === '') {
+            $o['kanal'] = 'dogrudan';
+        }
+
+        $o['ara_sunucu'] = $o['ip'] !== '' && isset($araSunucu[$o['ip']]);
+        $konum = $o['ip'] !== '' && !$o['ara_sunucu'] ? ip_konum($o['ip']) : null;
+        $o['ulke'] = $konum !== null ? (string) $konum['ulke_ad'] : '';
+        $o['il'] = $o['ara_sunucu'] ? 'Ara sunucu' : ($konum === null
+            ? 'Bilinmiyor'
+            : ($konum['ulke'] === 'TR' ? ($konum['il'] !== '' ? $konum['il'] : 'Türkiye (il bilinmiyor)') : 'Yurt dışı: ' . $konum['ulke_ad']));
+        // Sitede kalma: ilk sayfadan son sayfanin acilisina + son sayfada gecen sure.
+        $o['sure'] = max(0, zo_saniye($o['son']) - zo_saniye($o['ilk'])) + $o['son_sure'];
+        unset($o['son_sure']);
+    }
+
+    unset($o);
+    $kisiler = array_values($kisiler);
+    usort($kisiler, static fn (array $x, array $y): int => strcmp((string) $y['son'], (string) $x['son']));
+
+    return ['kisiler' => $kisiler, 'kesik' => $kesik];
+}
+
+/** "SS:DD:ss" -> gün içindeki saniye */
+function zo_saniye(string $saat): int
+{
+    $p = array_map('intval', explode(':', $saat));
+
+    return $p[0] * 3600 + ($p[1] ?? 0) * 60 + ($p[2] ?? 0);
+}

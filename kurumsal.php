@@ -212,8 +212,9 @@ require __DIR__ . '/includes/sayfa_ust.php';
                     saklanır; sitenin çalışması için gereklidir.</li>
                 <?php if (olcum_ga4() !== ''): ?>
                     <li><strong>Ölçüm (Google Analytics):</strong> sitenin nasıl kullanıldığını anlamak için
-                        Google Analytics kullanılır. Çerezli ölçüm yalnızca çerez bildiriminde
-                        "Kabul et" demeniz halinde yapılır.</li>
+                        Google Analytics çerezsiz kullanılır: tarayıcınıza ölçüm çerezi yazılmaz, size kalıcı
+                        bir kimlik verilmez, Google Signals ve reklam kişiselleştirme sinyalleri kapalıdır.
+                        Sayfa adresi Google'a yalnızca yol olarak gönderilir (arama metni gibi sorgu değerleri gönderilmez).</li>
                 <?php else: /* iletisim */ ?>
 
             <?php if ($eposta !== '' || $kunye['kunye_telefon'] !== '' || $kunye['kunye_adres'] !== ''): ?>
@@ -251,7 +252,7 @@ require __DIR__ . '/includes/sayfa_ust.php';
                         Kişiselleştirilmiş reklamları <a href="https://adssettings.google.com" rel="noopener" target="_blank">Google Reklam Ayarları</a>'ndan kapatabilirsiniz.</li>
                 <?php endif; ?>
             </ul>
-            <p><button type="button" class="dugme" onclick="try{localStorage.removeItem('vz_cerez')}catch(e){};location.reload()">Çerez tercihimi değiştir</button></p>
+            <?php if (reklam_istemci() !== ''): ?><p><button type="button" class="dugme" onclick="try{localStorage.removeItem('vz_cerez')}catch(e){};location.reload()">Çerez tercihimi değiştir</button></p><?php endif; ?>
 
             <h2 id="haklar">Haklarınız</h2>
             <p>KVKK'nın 11. maddesi uyarınca kişisel verilerinizin işlenip işlenmediğini öğrenme,

@@ -81,7 +81,7 @@
             konuKutu.querySelectorAll('input:checked').forEach(function (c) { k.push(c.value); });
             tercih = { s: sec.value, k: k };
             yaz('vz_tercih', JSON.stringify(tercih));
-            if (window.gtag) { try { gtag('event', 'senin_icin_kaydet', { sehir: tercih.s, konu_sayisi: k.length }); } catch (e) {} }
+            if (window.vzOlay) { vzOlay('senin_icin_kaydet', { sehir: tercih.s, konu_sayisi: k.length }); }
             ayarlar.hidden = true;
             goster();
             getir();

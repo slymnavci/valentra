@@ -321,13 +321,13 @@ $govdeVeri = [
                 adresDegistir(adres, yeni);
                 // Google Analytics: kaydirmayla gelen her haber ayri sayfa goruntulemesi
                 // (29.10.2026). Ilk haber sayfa acilisinda sayildi.
-                if (window.gtag && a !== ilkMakale && !gaSayilan[adres]) {
+                // vzOlay adresi temizler (yalniz yol + utm) ve sayfa adresini de ayarlar (includes/olcum_reklam.php).
+                if (window.vzOlay && a !== ilkMakale && !gaSayilan[adres]) {
                     gaSayilan[adres] = 1;
                     var tam = location.origin + adres;
-                    gtag('set', { page_location: tam, page_title: baslik, page_referrer: oncekiAdres });
-                    gtag('event', 'page_view', { page_location: tam, page_title: baslik, page_referrer: oncekiAdres });
+                    vzOlay('page_view', { page_location: tam, page_title: baslik, page_referrer: oncekiAdres });
                     // Akisin olcusu (panel > Google Analytics > Okur davranisi): kaydirmayla acilan haber.
-                    gtag('event', 'sonraki_haber', { haber_sirasi: Object.keys(gaSayilan).length + 1 });
+                    vzOlay('sonraki_haber', { haber_sirasi: Object.keys(gaSayilan).length + 1 });
                 }
                 oncekiAdres = location.origin + adres;
             }

@@ -240,7 +240,11 @@ function uye_kaydet(string $ad, string $eposta, string $sifre): int
         throw $e;
     }
 
-    return (int) db()->lastInsertId();
+    $id = (int) db()->lastInsertId();
+    require_once __DIR__ . '/olcum_reklam.php';
+    olcum_olay_birak('eposta');
+
+    return $id;
 }
 
 /**
