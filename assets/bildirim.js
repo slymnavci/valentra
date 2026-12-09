@@ -57,7 +57,7 @@
             });
         }).then(function (s) {
             yaz('vz_bildirim', 'acik');
-            if (window.gtag) { try { gtag('event', 'bildirim_abone'); } catch (e) {} }
+            if (window.vzOlay) { vzOlay('bildirim_abone'); }
             return sunucuya('abone', s);
         });
     }
@@ -128,7 +128,7 @@
         if (!yuklemeIstegi) { return; }
         yuklemeIstegi.prompt();
         yuklemeIstegi.userChoice.then(function (s) {
-            if (window.gtag) { try { gtag('event', 'uygulama_yukle', { sonuc: s && s.outcome }); } catch (e) {} }
+            if (window.vzOlay) { vzOlay('uygulama_yukle', { sonuc: s && s.outcome }); }
             yuklemeIstegi = null;
             var d = kutu && kutu.querySelector('[data-k="yukle"]');
             if (d) { d.remove(); }

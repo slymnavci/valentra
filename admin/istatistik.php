@@ -25,6 +25,7 @@ require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/ziyaret_rapor.php';
 require_once __DIR__ . '/../includes/ziyaret_bulut.php';
 require_once __DIR__ . '/../includes/ziyaret_oturum.php';
+require_once __DIR__ . '/../includes/ziyaret_bot.php';
 
 // Bir kez: onceki bulut sunucu ziyaretleri raporlardan cikiyor (09.11.2026).
 ziyaret_bulut_eskileri_isaretle();
@@ -59,7 +60,7 @@ $sira  = isset(zr_haber_siralari()[$sira]) ? $sira : 'okuyucu';
 $hepsi = ($_GET['hepsi'] ?? '') === '1';
 
 // Sekmeler (29.11.2026, site sahibi: "ziyaretciler sayfasinda sekmeler koy, raporlar vs")
-$sekmeler = ['genel' => 'Genel bakış', 'ziyaretciler' => 'Ziyaretçiler', 'konumlar' => 'Konumlar', 'saatler' => 'Saatler'];
+$sekmeler = ['genel' => 'Genel bakış', 'gunluk' => 'Günlük ziyaretçiler', 'ziyaretciler' => 'Oturumlar', 'konumlar' => 'Konumlar', 'saatler' => 'Saatler', 'botlar' => 'Botlar'];
 $sekme = (string) ($_GET['sekme'] ?? 'genel');
 $sekme = isset($sekmeler[$sekme]) ? $sekme : 'genel';
 
@@ -158,11 +159,20 @@ if ($sekme === 'genel') {
     $kisi      = trim((string) ($_GET['kisi'] ?? ''));
     $gezinti   = $kisi !== '' ? zr_gezinti($kisi) : [];
 } else {
-    $sekmeVeri = zr_onbellek([$sekme, $a, $ham], static fn (): array => match ($sekme) {
-        'ziyaretciler' => zo_oturumlar($a, $ham, 150),
-        'konumlar'     => zo_konumlar($a, $ham),
-        'saatler'      => zo_saatler($a, $ham),
-    }, $taze);
+    // Gunluk ziyaretciler tek gun gosterir (09.12.2026): secilen aralikta bir gun, varsayilan son gun.
+    $gGun = (string) ($_GET['gun'] ?? '');
+    $gGun = preg_match('/^\d{4}-\d{2}-\d{2}$/', $gGun) === 1 && $gGun >= $a['bas'] && $gGun <= $a['bit'] ? $gGun : $a['bit'];
+
+    $sekmeVeri = match ($sekme) {
+        // Bot gunlugu dosyadan okunur; sorgu yok, onbellege gerek yok.
+        'botlar' => bot_ozeti($a['bas'], $a['bit']),
+        'gunluk' => zr_onbellek(['gunluk', ['bas' => $gGun, 'bit' => $gGun], $ham], static fn (): array => zo_gunluk($gGun, $ham), $taze),
+        default  => zr_onbellek([$sekme, $a, $ham], static fn (): array => match ($sekme) {
+            'ziyaretciler' => zo_oturumlar($a, $ham, 150),
+            'konumlar'     => zo_konumlar($a, $ham),
+            'saatler'      => zo_saatler($a, $ham),
+        }, $taze),
+    };
 }
 
 $bildirimler = [

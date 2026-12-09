@@ -57,3 +57,6 @@ onbellek/harita/
 onbellek/ip-konum/
 # Ziyaretci raporu onbellegi (bkz. zr_onbellek)
 onbellek/rapor/
+
+# Bot istekleri gunlugu (bkz. includes/ziyaret_bot.php); sunucuda uretilir.
+onbellek/bot/

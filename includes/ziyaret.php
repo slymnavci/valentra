@@ -191,6 +191,12 @@ function ziyaret_sayilmali(): bool
     }
 
     if (ziyaret_bot_mu()) {
+        // Ziyaret sayilmaz ama kim oldugu ve hangi sayfaya geldigi ayri
+        // gunluge yazilir; arama motoru botlari ters DNS ile dogrulanir
+        // (bkz. includes/ziyaret_bot.php, panel: Ziyaretci raporu > Botlar).
+        require_once __DIR__ . '/ziyaret_bot.php';
+        bot_kaydet();
+
         return false;
     }
 
