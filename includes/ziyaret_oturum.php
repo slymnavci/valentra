@@ -287,7 +287,7 @@ function zo_sure(int $saniye): string
  * Gunluk ziyaretciler (panel: istatistik.php > Gunluk ziyaretciler)
  * ------------------------------------------------------------------ */
 
-const ZO_GUNLUK_SATIR_TAVANI = 60000;
+const ZO_GUNLUK_KISI_TAVANI = 20000;
 const ZO_GUNLUK_YOL_TAVANI = 100;
 
 /**
@@ -297,7 +297,15 @@ const ZO_GUNLUK_YOL_TAVANI = 100;
  * (09.12.2026, site sahibi: "dersyuvasinda kurdugun ziyaretci sayisi
  * platformunun aynisini valentra icin de kur"). Oturumlar sekmesinden farki:
  * bir gunun butun ziyaretcileri tek tabloda; il, ulke, kanal ve adrese gore
- * suzulebiliyor, her ziyaretcinin gezdigi sayfalar sirasiyla gorunuyor.
+ * suzulebiliyor.
+ *
+ * HIZ (09.12.2026, site sahibi: "ekranlar calismiyor, neden bu kadar yavas"):
+ * ilk surum gunun butun sayfa goruntulemelerini (60 bine kadar satir, her
+ * birinde kanal hesabi) PHP'ye cekiyordu; paylasimli sunucuda bellek/sure
+ * sinirina takiliyordu. Artik kisi basina ozet veritabaninda cikariliyor
+ * (GROUP BY), ilk/son/giris satirlari kimlikle birlestiriliyor ve kanal
+ * yalnizca her kisinin giris satiri icin hesaplaniyor. Gezilen sayfalarin
+ * listesi ayri: yalnizca ekranda gosterilen kisiler icin (zo_gunluk_yollar).
  *
  * @return array{kisiler:list<array<string,mixed>>, kesik:bool}
  */
@@ -305,84 +313,102 @@ function zo_gunluk(string $gun, bool $ham): array
 {
     $id = zr_kimlik();
     $yeni = ziyaret_yeni_sema();
+    $ic = db()->quote(ZIYARET_IC_GECIS);
+
+    $ozet = 'SELECT ' . $id . ' AS kimlik, MIN(z.id) AS ilk_id, MAX(z.id) AS son_id, COUNT(*) AS sayfa,
+                    MIN(CASE WHEN z.yonlendiren <> ' . $ic . ' THEN z.id END) AS giris_id, MAX(z.ip) AS ip
+               FROM ziyaretler z
+              WHERE ' . zr_kosul($gun, $gun, $ham) . '
+              GROUP BY kimlik
+              ORDER BY son_id DESC
+              LIMIT ' . (ZO_GUNLUK_KISI_TAVANI + 1);
 
     $satirlar = zr_sorgu(
-        'SELECT ' . $id . ' AS kimlik, z.zaman, z.ip, z.yol, z.baslik, z.yonlendiren, '
-        . zr_kanal_ifadesi('z') . ' AS kanal'
-        . ($yeni ? ', z.sure, z.cihaz, z.tarayici, z.isletim' : ", 0 AS sure, '' AS cihaz, '' AS tarayici, '' AS isletim") . '
-           FROM ziyaretler z
-          WHERE ' . zr_kosul($gun, $gun, $ham) . '
-          ORDER BY z.id
-          LIMIT ' . (ZO_GUNLUK_SATIR_TAVANI + 1)
+        'SELECT t.kimlik, t.sayfa, t.ip, t.giris_id, f.zaman AS ilk, l.zaman AS son,
+                f.yol AS ilk_yol, f.baslik AS ilk_baslik, l.yol AS son_yol, l.baslik AS son_baslik, '
+        . ($yeni ? 'l.sure AS son_sure, f.cihaz, f.tarayici, f.isletim, ' : "0 AS son_sure, '' AS cihaz, '' AS tarayici, '' AS isletim, ")
+        . 'g.yonlendiren, ' . zr_kanal_ifadesi('g') . ' AS kanal
+           FROM (' . $ozet . ') t
+           JOIN ziyaretler f ON f.id = t.ilk_id
+           JOIN ziyaretler l ON l.id = t.son_id
+           LEFT JOIN ziyaretler g ON g.id = t.giris_id
+          ORDER BY t.son_id DESC'
     );
 
-    $kesik = count($satirlar) > ZO_GUNLUK_SATIR_TAVANI;
+    $kesik = count($satirlar) > ZO_GUNLUK_KISI_TAVANI;
 
     if ($kesik) {
         array_pop($satirlar);
     }
 
+    $araSunucu = zo_ara_sunucular(['bas' => $gun, 'bit' => $gun], $ham);
     $kisiler = [];
 
     foreach ($satirlar as $s) {
-        $k = (string) $s['kimlik'];
-        $saat = substr((string) $s['zaman'], 11, 8);
-        $sayfa = (string) ($s['baslik'] !== '' ? $s['baslik'] : $s['yol']);
+        $ip = (string) $s['ip'];
+        $ara = $ip !== '' && isset($araSunucu[$ip]);
+        $konum = $ip !== '' && !$ara ? ip_konum($ip) : null;
+        $ilk = substr((string) $s['ilk'], 11, 8);
+        $son = substr((string) $s['son'], 11, 8);
 
-        if (!isset($kisiler[$k])) {
-            $kisiler[$k] = [
-                'kimlik' => $k, 'ip' => (string) $s['ip'], 'ilk' => $saat, 'son' => $saat, 'son_sure' => 0,
-                'cihaz' => (string) $s['cihaz'], 'tarayici' => (string) $s['tarayici'], 'isletim' => (string) $s['isletim'],
-                'kanal' => '', 'yonlendiren' => '', 'giris' => $sayfa, 'cikis' => $sayfa, 'sayfa' => 0, 'yollar' => [],
-            ];
-        }
-
-        $o = &$kisiler[$k];
-        $o['sayfa']++;
-        $o['son'] = $saat;
-        $o['son_sure'] = (int) $s['sure'];
-        $o['cikis'] = $sayfa;
-
-        if ($o['ip'] === '' && $s['ip'] !== '') {
-            $o['ip'] = (string) $s['ip'];
-        }
-
-        // Geldigi yer: gunun ilk dis girisi (site ici gecis degil).
-        if ($o['kanal'] === '' && (string) $s['kanal'] !== 'ic') {
-            $o['kanal'] = (string) $s['kanal'];
-            $o['yonlendiren'] = (string) $s['yonlendiren'];
-        }
-
-        if (count($o['yollar']) < ZO_GUNLUK_YOL_TAVANI) {
-            $o['yollar'][] = [$saat, (string) $s['yol'], (string) $s['baslik']];
-        }
-
-        unset($o);
+        $kisiler[] = [
+            'kimlik'      => (string) $s['kimlik'],
+            'ip'          => $ip,
+            'ilk'         => $ilk,
+            'son'         => $son,
+            'cihaz'       => (string) $s['cihaz'],
+            'tarayici'    => (string) $s['tarayici'],
+            'isletim'     => (string) $s['isletim'],
+            // Gunun butun sayfalari site ici gecisse (dun gelip gece yarisini gecen okur) kanal "site ici".
+            'kanal'       => $s['giris_id'] === null ? 'ic' : (string) $s['kanal'],
+            'yonlendiren' => (string) ($s['yonlendiren'] ?? ''),
+            'giris'       => (string) ($s['ilk_baslik'] !== '' ? $s['ilk_baslik'] : $s['ilk_yol']),
+            'cikis'       => (string) ($s['son_baslik'] !== '' ? $s['son_baslik'] : $s['son_yol']),
+            'sayfa'       => (int) $s['sayfa'],
+            'il'          => $ara ? 'Ara sunucu' : ($konum === null
+                ? 'Bilinmiyor'
+                : ($konum['ulke'] === 'TR' ? ($konum['il'] !== '' ? $konum['il'] : 'Türkiye (il bilinmiyor)') : 'Yurt dışı: ' . $konum['ulke_ad'])),
+            // Sitede kalma: ilk sayfadan son sayfanin acilisina + son sayfada gecen sure.
+            'sure'        => max(0, zo_saniye($son) - zo_saniye($ilk)) + (int) $s['son_sure'],
+        ];
     }
-
-    $araSunucu = zo_ara_sunucular(['bas' => $gun, 'bit' => $gun], $ham);
-
-    foreach ($kisiler as &$o) {
-        if ($o['kanal'] === '') {
-            $o['kanal'] = 'dogrudan';
-        }
-
-        $o['ara_sunucu'] = $o['ip'] !== '' && isset($araSunucu[$o['ip']]);
-        $konum = $o['ip'] !== '' && !$o['ara_sunucu'] ? ip_konum($o['ip']) : null;
-        $o['ulke'] = $konum !== null ? (string) $konum['ulke_ad'] : '';
-        $o['il'] = $o['ara_sunucu'] ? 'Ara sunucu' : ($konum === null
-            ? 'Bilinmiyor'
-            : ($konum['ulke'] === 'TR' ? ($konum['il'] !== '' ? $konum['il'] : 'Türkiye (il bilinmiyor)') : 'Yurt dışı: ' . $konum['ulke_ad']));
-        // Sitede kalma: ilk sayfadan son sayfanin acilisina + son sayfada gecen sure.
-        $o['sure'] = max(0, zo_saniye($o['son']) - zo_saniye($o['ilk'])) + $o['son_sure'];
-        unset($o['son_sure']);
-    }
-
-    unset($o);
-    $kisiler = array_values($kisiler);
-    usort($kisiler, static fn (array $x, array $y): int => strcmp((string) $y['son'], (string) $x['son']));
 
     return ['kisiler' => $kisiler, 'kesik' => $kesik];
+}
+
+/**
+ * Verilen ziyaretçilerin o gün gezdiği sayfalar, sırasıyla.
+ *
+ * @param list<string> $kimlikler
+ * @return array<string, list<array{0:string,1:string,2:string}>> kimlik => [[saat, yol, başlık], ...]
+ */
+function zo_gunluk_yollar(string $gun, bool $ham, array $kimlikler): array
+{
+    $kimlikler = array_values(array_unique(array_filter($kimlikler, static fn ($k): bool => $k !== '')));
+
+    if ($kimlikler === []) {
+        return [];
+    }
+
+    $id = zr_kimlik();
+    $liste = implode(',', array_map(static fn (string $k): string => db()->quote($k), $kimlikler));
+    $sonuc = [];
+
+    foreach (zr_sorgu(
+        'SELECT ' . $id . ' AS kimlik, z.zaman, z.yol, z.baslik
+           FROM ziyaretler z
+          WHERE ' . zr_kosul($gun, $gun, $ham) . ' AND ' . $id . ' IN (' . $liste . ')
+          ORDER BY z.id
+          LIMIT 40000'
+    ) as $s) {
+        $k = (string) $s['kimlik'];
+
+        if (count($sonuc[$k] ?? []) < ZO_GUNLUK_YOL_TAVANI) {
+            $sonuc[$k][] = [substr((string) $s['zaman'], 11, 8), (string) $s['yol'], (string) $s['baslik']];
+        }
+    }
+
+    return $sonuc;
 }
 
 /** "SS:DD:ss" -> gün içindeki saniye */
