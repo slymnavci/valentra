@@ -177,6 +177,8 @@ $sIl = mb_substr(trim((string) ($_GET['il'] ?? '')), 0, 80, 'UTF-8');
 $sIp = (string) preg_replace('/[^0-9a-fA-F:.]/', '', (string) ($_GET['ip'] ?? ''));
 $gosterilen = array_values(array_filter($kisiler, static fn (array $z): bool =>
     ($sKanal === '' || $z['kanal'] === $sKanal) && ($sIl === '' || $z['il'] === $sIl) && ($sIp === '' || $z['ip'] === $sIp)));
+// Gezilen sayfalar yalnizca ekrandaki (ilk 400) ve birden cok sayfa acan ziyaretciler icin okunur.
+$yollar = zo_gunluk_yollar($gGun, $ham, array_column(array_filter(array_slice($gosterilen, 0, 400), static fn (array $z): bool => $z['sayfa'] > 1), 'kimlik'));
 $say = static function (array $liste, string $alan): array {
     $c = [];
     foreach ($liste as $z) {
@@ -200,7 +202,7 @@ for ($g = new DateTimeImmutable($a['bit']); $g->format('Y-m-d') >= $a['bas'] && 
 ?>
 <div class="kutu" style="margin-top:14px;">
     <div class="rapor-baslik">
-        <h2 style="margin:0;">Günlük ziyaretçiler · <?= e($gunB($gGun)) ?> <span class="rozet"><?= $sayiB(count($kisiler)) ?> kişi</span></h2>
+        <h2 style="margin:0;">Günlük ziyaretçiler · <?= e($gunB($gGun)) ?> <span class="rozet"><?= $sayiB(count($kisiler)) ?><?= $sekmeVeri['kesik'] ? '+' : '' ?> kişi</span></h2>
         <?php if (count($gunler) > 1): ?>
             <form method="get" action="istatistik.php" style="display:flex;gap:6px;align-items:center;">
                 <?php foreach (array_filter(['aralik' => $a['anahtar'], 'bas' => $a['anahtar'] === 'ozel' ? $a['bas'] : '', 'bit' => $a['anahtar'] === 'ozel' ? $a['bit'] : '', 'ham' => $ham ? '' : '0', 'sekme' => 'gunluk']) as $ad => $deger): ?>
@@ -214,7 +216,7 @@ for ($g = new DateTimeImmutable($a['bit']); $g->format('Y-m-d') >= $a['bas'] && 
     </div>
     <p class="ipucu">Her satır bir cihaz/tarayıcıdır; o günün bütün sayfaları sırasıyla görünür. İl ve ülke IP adresinden sitenin kendi sunucusundaki veriyle bulunur
         (yaklaşıktır; mobil hatlarda operatörün merkezi görünebilir). Çok sayıda cihazın paylaştığı adresler “ara sunucu” diye ayrılır.
-        <?php if ($sekmeVeri['kesik']): ?><strong>Çok yoğun gün: ilk <?= $sayiB(ZO_GUNLUK_SATIR_TAVANI) ?> sayfa görüntüleme hesaba katıldı.</strong><?php endif; ?></p>
+        <?php if ($sekmeVeri['kesik']): ?><strong>Çok yoğun gün: en son görülen <?= $sayiB(ZO_GUNLUK_KISI_TAVANI) ?> ziyaretçi hesaba katıldı.</strong><?php endif; ?></p>
 </div>
 
 <?php if ($kisiler !== []): ?>
@@ -291,10 +293,10 @@ for ($g = new DateTimeImmutable($a['bit']); $g->format('Y-m-d') >= $a['bas'] && 
                         <td class="kirp" style="max-width:420px;">
                             <span class="ipucu">Girdi:</span> <?= e((string) $z['giris']) ?>
                             <?php if ((int) $z['sayfa'] > 1): ?><br><span class="ipucu">Son baktığı:</span> <strong><?= e((string) $z['cikis']) ?></strong><?php endif; ?>
-                            <?php if (count($z['yollar']) > 1): ?>
-                                <details><summary><?= count($z['yollar']) ?> sayfanın hepsi</summary>
+                            <?php $zy = $yollar[$z['kimlik']] ?? []; if (count($zy) > 1): ?>
+                                <details><summary><?= (int) $z['sayfa'] > count($zy) ? 'İlk ' . count($zy) . ' sayfa' : count($zy) . ' sayfanın hepsi' ?></summary>
                                     <ol style="margin:6px 0 0;padding-left:20px;">
-                                        <?php foreach ($z['yollar'] as [$saat, $yol, $baslik]): ?>
+                                        <?php foreach ($zy as [$saat, $yol, $baslik]): ?>
                                             <li><small><?= e(substr((string) $saat, 0, 5)) ?></small> <a href="<?= e((string) $yol) ?>" target="_blank" rel="noopener"><?= e((string) ($baslik !== '' ? $baslik : $yol)) ?></a></li>
                                         <?php endforeach; ?>
                                     </ol>
