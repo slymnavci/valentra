@@ -20,6 +20,23 @@
     RewriteRule ^ - [F]
 </IfModule>
 
+# --- BAKIM MODU (11.12.2026) -------------------------------------------
+# Site sahibi: "Valentra'da tum islemleri durduralim. Ana sayfaya 'Site
+# bakimdadir, yakinda yeni stilimiz ile yayindayiz' yazalim."
+# Butun ziyaretciler bakim.html'i 503 (gecici olarak hizmet disi) ile
+# gorur: Google "gecici" anlar, sayfalari hemen dizinden dusurmez.
+# Yonetim paneli (/admin) ve sayfanin logosu icin /assets acik.
+# Bakimi BITIRMEK icin bu blogu (ve alttaki ErrorDocument satirini) silin.
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteCond %{REQUEST_URI} !^/admin(/|$)
+    RewriteCond %{REQUEST_URI} !^/assets/
+    RewriteCond %{REQUEST_URI} !^/bakim\.html$
+    RewriteRule ^ - [R=503,L]
+</IfModule>
+ErrorDocument 503 /bakim.html
+# --- BAKIM MODU SONU ---------------------------------------------------
+
 # 2) Yukleme ilerlemesi kapali. PHP "Apache modulu" olarak calisiyorsa
 #    .user.ini okunmaz, ayar buradan verilir. IfModule sart: PHP
 #    FPM/FastCGI ile calisiyorsa php_flag bilinmeyen yonerge olur ve tum
