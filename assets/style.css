@@ -3605,10 +3605,6 @@ a.bulut-etiket:hover,
 .cerez-dugmeler { display: flex; gap: 10px; justify-content: flex-end; }
 .cerez-dugmeler button { font: inherit; font-weight: 700; padding: 8px 16px; border-radius: 8px; border: 1px solid var(--cizgi); background: var(--kart); color: var(--metin); cursor: pointer; }
 .cerez-dugmeler button.ana { background: var(--altin); border-color: var(--altin); color: var(--vurgu-ustu, #fff); }
-/* Ana sayfa video seridi: dort kart tek satir (3+1 dizilip alt satir bos kalmasin). */
-.video-seridi .kart-izgara { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-@media (max-width: 1200px) { .video-seridi .kart-izgara { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 640px)  { .video-seridi .kart-izgara { grid-template-columns: 1fr; } }
 
 /* --- Yeni logo ve ust bant gorseli (30.10.2026) ---------------------------
    Site sahibinin yeni logosu: lacivert-kirmizi V ve "Λ" harfli VALENTRA,
@@ -4633,12 +4629,10 @@ img.uye-simge { object-fit: cover; padding: 0; background: var(--zemin); }
 /* Alt bant (footer) bu listede DEGIL: 11.11.2026 denetiminde Lighthouse,
    cizilmemis alt banttaki baglantilari "kismen ortulu, dokunma hedefi kucuk"
    saydi (mobil erisilebilirlik). Kazanci da kucuktu. */
-.alt-pencereler,
-.video-seridi {
+.alt-pencereler {
     content-visibility: auto;
 }
 .alt-pencereler { contain-intrinsic-size: auto 1400px; }
-.video-seridi   { contain-intrinsic-size: auto 420px; }
 
 /* ------------------------------------------------------------------ *
  * Vitrindeki iki kutu simetrik (11.11.2026, site sahibi: "sagdaki iki
